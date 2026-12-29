@@ -5,7 +5,7 @@ Upload images and videos to a **JieLi "SuperBand" e-badge** from Python, with
 contacted). The protocol was reverse-engineered from the "SuperBand" Android
 app's own debug logs, so every packet is byte-for-byte what the app sends.
 
-Verified live on a real **BG02** badge: custom images display and custom MJPEG
+Verified live on real **BG02** and **BJ-1** badges: custom images display and custom MJPEG
 videos animate on-screen.
 
 ---
@@ -17,8 +17,8 @@ what the hardware and app actually report:
 
 | Attribute | Value |
 |---|---|
-| **Model string** (reported by the device itself) | **`BG02`** — from the "get model" command (funcType 26/sub 12 → `0442473032` = "BG02") |
-| **Form factor** | round **240×240** color LCD "electronic badge" / digital photo name badge |
+| **Model string** (reported by the device itself) | **`BG02`** or **`BJ-1`** — from the "get model" command (funcType 26/sub 12 → `0442473032` = "BG02", `04424a2d31` = "BJ-1") |
+| **Form factor** | round **240×240** (BG02) or **360×360** (BJ-1) color LCD "electronic badge" / digital photo name badge |
 | **SoC** | **JieLi (Zhuhai Jieli Technology) AC697N** BLE |
 | **Android app** | "SuperBand" — package `com.legend.smartwatch.electronicbadge.android` |
 | **iOS app** | "Super Band" (App Store id `1514892138`), dev *Shenzhen Well Fitness Management Technology Co., Ltd.* |
@@ -48,9 +48,9 @@ vendor-side names are **Shenzhen Well Fitness Management Technology** (app) and
 
 ---
 
-## 1. The display: round, 240×240
+## 1. The display: round, 240×240 (BG02) or 360×360 (BJ-1)
 
-The badge is a **round** color panel with a **240×240** framebuffer. The
+The badge is a **round** color panel with a **240×240** framebuffer (**360×360** on the BJ-1). The
 visible area is the circle inscribed in that square — **the four corners are
 not shown**. Keep anything important near the center.
 

@@ -1,288 +1,220 @@
-# SuperBand-Picture-Pusher
+# SuperBand Badge Studio
 
-Upload images and videos to a **JieLi "SuperBand" e-badge** from Python, with
-**no manufacturer app and no cloud server** (`hiapi.jusonsmart.com` is never
-contacted). The protocol was reverse-engineered from the "SuperBand" Android
-app's own debug logs, so every packet is byte-for-byte what the app sends.
+Badge Studio is a desktop app for **JieLi "SuperBand" e-badges** (BG02, BJ-1).
+It **converts** images, GIFs, and videos (including their audio), lets you
+**customize** how they appear on the round screen, displays a **live preview**,
+and verifies that the result **fits** on the badge before uploading it.
 
-Verified live on real **BG02** and **BJ-1** badges: custom images display and custom MJPEG
-videos animate on-screen.
+Like the command-line tool it is built on, Badge Studio does not require the
+manufacturer's app or any cloud service. Everything travels directly from your
+computer to the badge over Bluetooth, and no third-party servers are contacted.
+
+> This project is a fork of
+> [SuperBand-Picture-Pusher](https://github.com/AppliedMalice/SuperBand-Picture-Pusher)
+> by **AppliedMalice**, who reverse-engineered the badge protocol and wrote the
+> original uploader. All credit for the protocol work goes to them.
+
+```bash
+python gui.py          # On Windows: py gui.py
+```
+
+> **Before you begin:** The badge accepts only one Bluetooth connection at a
+> time. Close the phone app or turn off the phone's Bluetooth first. If the
+> phone's connection remains stuck, restart the badge to release it.
 
 ---
 
-## Device & supported models
+## Features
 
-This is a **white-label** product, so it's sold under many names. Identify it by
-what the hardware and app actually report:
-
-| Attribute | Value |
+| Feature | Description |
 |---|---|
-| **Model string** (reported by the device itself) | **`BG02`** or **`BJ-1`** — from the "get model" command (funcType 26/sub 12 → `0442473032` = "BG02", `04424a2d31` = "BJ-1") |
-| **Form factor** | round **240×240** (BG02) or **360×360** (BJ-1) color LCD "electronic badge" / digital photo name badge |
-| **SoC** | **JieLi (Zhuhai Jieli Technology) AC697N** BLE |
-| **Android app** | "SuperBand" — package `com.legend.smartwatch.electronicbadge.android` |
-| **iOS app** | "Super Band" (App Store id `1514892138`), dev *Shenzhen Well Fitness Management Technology Co., Ltd.* |
-| **Cloud backend** | `hiapi.jusonsmart.com` (**Juson Smart**, Shenzhen) |
-
-There is no distinctive retail brand; these are generic ODM badges resold on
-AliExpress/Amazon/etc. as "smart / digital photo name badge." The concrete
-vendor-side names are **Shenzhen Well Fitness Management Technology** (app) and
-**Juson Smart** (backend); the hardware is a JieLi AC697N reference design.
-
-### What's supported
-
-- **Verified:** the **BG02** round badge (240×240).
-- **Verified:** the **BJ-1** round badge (**360×360**, model string `04424a2d31` = "BJ-1", dial id `5538`). Images and MJPEG video upload with the same protocol; the tool reads the 360×360 size from the device.
-- **Likely (untested):** other JieLi badges driven by the **SuperBand** app that
-  speak the same **0x27 "theme-OTA"** protocol (funcType 31). The tool is built
-  to adapt rather than assume BG02:
-  - it reads the **dial id from the device** (doesn't hardcode `5538`),
-  - it reads the **display size from the device** and encodes images to that
-    (so a non-240×240 panel auto-adjusts),
-  - it confirms the target by the **MAC it reads over the air**.
-  If you have a different SuperBand badge, `localupload.py info` is a safe
-  read-only probe — please report the model string / display size it prints.
-- **Not supported:** the *newer* "baji" `0x25` protocol (clean
-  `com.baji.protocol`) — this firmware ignores it; and anything not using the
-  SuperBand/JieLi stack.
+| **Broad format support** | JPG, PNG, BMP, WEBP, animated GIF, AVI, MP4, MOV, M4V, MKV, WEBM, and 3GP |
+| **Audio** | Videos retain their audio, which plays through the badge's speaker |
+| **Trimming** | Keep only part of a video or GIF by entering start and end times in seconds |
+| **Framing** | Fill the round screen or show the entire picture; drag to reposition and zoom from 10% to 300% |
+| **Background color** | Fills the letterbox bars and shows through transparent GIFs and PNGs |
+| **Quality** | Adjustable from 10% to 100%; lower values produce smaller files |
+| **Preview** | A round, animated preview with audio (Windows only) that matches what the badge will display |
+| **Size check** | Displays the file size, the badge's available space, and whether the file fits |
+| **Safe upload** | A progress bar, a warning not to power off either device, and clear error messages |
 
 ---
 
-## 1. The display: round, 240×240 (BG02) or 360×360 (BJ-1)
+## Supported Badges
 
-The badge is a **round** color panel with a **240×240** framebuffer (**360×360** on the BJ-1). The
-visible area is the circle inscribed in that square — **the four corners are
-not shown**. Keep anything important near the center.
+- **Verified:** the **BG02** round badge (240×240) and the **BJ-1** round badge
+  (360×360).
+- **Likely compatible (untested):** other JieLi badges that use the
+  **SuperBand** app. Badge Studio reads the screen size and storage space from
+  the badge itself, so it adapts to other models automatically.
 
-Because of that, by default the tool **auto-crops** every photo:
-
-- `--fit crop` *(default)* — aspect-preserving **center-crop to a square**,
-  then scale to 240×240. Nothing is distorted; overflow at the long edges is
-  trimmed. A circle in your photo stays a circle.
-- `--fit pad` — scale the whole image to fit, adding black letterbox bars (you
-  see the entire photo, smaller).
-- `--fit stretch` — distort to 240×240 (not recommended; circles become ovals).
-- `--circle` — additionally paint the (invisible) corners solid black for a
-  clean round look. Optional and cosmetic.
-
-`--raw` skips all of this and sends your file bytes unchanged (you are then
-responsible for it being a 240×240 baseline JPEG).
-
-### Sizes & formats at a glance
-
-| | Format produced/expected | Dimensions | Notes |
-|---|---|---|---|
-| **Image** | baseline **JPEG** (JFIF) | **240 × 240** | auto-cropped from any source (jpg/png/bmp/gif/webp) |
-| **Video** | **Motion-JPEG AVI** (`mjpg`) | **240 × 240** | ~3 fps, 24-bit; `mkvideo.py` builds one, or bring your own |
-| **Batch** | one MJPEG AVI slideshow | **240 × 240** | cycles a folder of images (see §5) |
-
-Keep uploads modest — a 240×240 JPEG is ~6–20 KB; videos are a few hundred KB.
-The transfer is chunked at 5000 bytes and ACK-paced, so larger files just take
-proportionally longer.
+If you have a different SuperBand badge, click **Connect** and share the model
+and screen size that Badge Studio reports.
 
 ---
 
-## 2. Install
+## Installation
 
-Requires Python 3.9+ and two packages: **bleak** (BLE) and **pillow** (images).
-
-### macOS
-```bash
-python3 -m venv venv
-venv/bin/pip install bleak pillow
-```
-Grant your terminal **Bluetooth** permission the first time
-(System Settings → Privacy & Security → Bluetooth).
-
-### Linux
-```bash
-python3 -m venv venv
-venv/bin/pip install bleak pillow
-```
-Needs **BlueZ ≥ 5.55** with `bluetoothd` running (`systemctl status bluetooth`).
-No root required — bleak talks to BlueZ over D-Bus. If scanning finds nothing,
-make sure the adapter is up (`bluetoothctl power on`).
-
-### Windows
-`pip install bleak pillow` works too (bleak uses WinRT; Windows 10 1709+).
-
-Optional: To let Badge Studio (`gui.py`) read MP4 files and audio, run
-`pip install imageio-ffmpeg` or add `ffmpeg` to your PATH.
-
-No root, no Android phone, and no BLE sniffer are needed to **run** the tool —
-a phone was only used once to capture the protocol during development.
-
----
-
-## 3. One rule: exclusive BLE connection
-
-**The badge accepts only ONE Bluetooth connection at a time.** Before running,
-close the phone app / turn the phone's Bluetooth **off**. If a stale phone link
-is stuck, **power-cycle the badge** to drop it.
-
-Symptom of a second connection: `START` is refused forever with
-`device error responseCode=4`.
-
----
-
-## 4. Usage
+Badge Studio requires Python 3.9 or later and the packages listed in
+`requirements.txt`:
 
 ```bash
-# from the repo directory, with the venv active (or use venv/bin/python)
-PY=venv/bin/python
-
-$PY localupload.py info                       # connect, print dial id + size
-$PY localupload.py image  photo.jpg           # auto-crop to 240x240 + upload
-$PY localupload.py image  photo.jpg --circle  # + black round corners
-$PY localupload.py image  wide.png --fit pad  # letterbox instead of crop
-$PY localupload.py video  clip.avi            # upload a 240x240 mjpeg AVI
-$PY localupload.py video  anim.gif            # convert a GIF to mjpeg AVI at the display size + upload
-$PY localupload.py batch  ./my_photos         # slideshow of a folder (as video)
-$PY localupload.py replay file.jpg image      # send bytes verbatim (no encode)
+pip install -r requirements.txt
 ```
 
-### All options
-```
---fit MODE    crop (default) | pad | stretch     (see §1)
---circle      black out the invisible round corners
---quality Q   JPEG quality for image/batch encode (default 85)
---secs N      batch: seconds each image is shown  (default 3.0)
---fps N       batch: slideshow frame rate         (default 3)
---raw         image mode: send file unchanged (must already be 240x240 JPEG)
---mac M       target a specific badge by MAC (XX:XX:..); also via $BADGE_MAC.
-              If unset, the strongest SuperBand badge in range is used.
---name N      badge advert name to scan for (default: BG02 or BJ-1)
---mtu N       ATT write chunk size (default 180; auto-clamped to negotiated MTU)
---wr          use write-with-response
--v            verbose (prints every decoded BLE reply)
-```
+`imageio-ffmpeg` is optional; it is needed only for MP4 files and audio (see
+*Video and Audio*).
 
-First connect takes ~6 s (BLE scan); the badge's address handle is then cached
-in `.badge_cache.json` for faster reconnects. The tool always re-confirms it is
-the right badge by reading its MAC over the air before writing anything.
-
-### Badge Studio (`gui.py`)
-
-To convert videos (including their audio), trim them, adjust framing, and
-preview the result before uploading, use **Badge Studio**, the desktop
-application:
-
-```bash
-$PY gui.py
-```
-
-For a complete description of its features, see **[GUI.md](GUI.md)**.
+- **Windows:** Windows 10 version 1709 or later. On Windows, start the
+  application with `py gui.py`.
+- **macOS:** The first time you connect, grant **Bluetooth** permission to your
+  terminal (System Settings → Privacy & Security → Bluetooth).
+- **Linux:** Requires **BlueZ 5.55** or later with `bluetoothd` running
+  (`systemctl status bluetooth`). Root access is not required. If the badge is
+  not found, make sure the adapter is powered on (`bluetoothctl power on`).
 
 ---
 
-## 5. Rotating gallery → `batch`
+## The Round Screen
 
-The badge has a **single** custom slot (dial id `5538`, reported by the
-device). Uploading a new image *replaces* it — you can't store several stills
-independently. To show a **rotating gallery of your own images**, `batch`
-encodes each image as a frame of one MJPEG video (each held for `--secs`
-seconds) and uploads that; the badge then cycles through them all.
+The badge's display is round, so **the four corners of the image are not
+visible**. Keep important content near the center. The preview shows exactly
+which area will be visible.
 
-```bash
-$PY localupload.py batch ./vacation --secs 4 --fps 3 --quality 85 --circle
-```
-
----
-
-## 6. `mkvideo.py` — standalone MJPEG AVI builder
-
-Builds a badge-compatible 240×240 Motion-JPEG AVI **without ffmpeg** (PIL JPEG
-frames muxed into RIFF/AVI). Handy for test clips or your own animations.
-
-```bash
-$PY mkvideo.py out.avi --fps 3 --frames 15   # demo clip (moving ball + text)
-$PY localupload.py video out.avi
-```
-Programmatic use:
-```python
-import mkvideo
-frames = [open(f"f{i}.jpg","rb").read() for i in range(n)]  # 240x240 JPEGs
-open("out.avi","wb").write(mkvideo.build_avi(frames, fps=3))
-```
-> The codec fourcc must be lowercase `mjpg` to match what the badge expects —
-> `mkvideo.py` already does this. A hand-made AVI from elsewhere should be
-> 240×240 MJPEG; if in doubt, rebuild it with `mkvideo.py`.
+- **Fill the screen (crop edges)** scales the picture to cover the whole screen
+  without distortion; the parts that extend beyond it are cropped.
+- **Full picture (letterbox)** shows the entire picture, smaller, with bars in
+  the background color.
 
 ---
 
-## 7. Troubleshooting
+## Step-by-Step Guide
 
-| Symptom | Cause / fix |
+### 1. Badge
+Click **Connect**. The label displays *Searching...* and then a message such as
+`Badge found: BJ-1 (360x360 screen), 708 KB available`.
+Connecting before you choose a file is optional. Until you connect, the preview
+assumes a 360×360 screen, and the file size is an estimate.
+
+### 2. File
+Click **Browse...** and select a file. While a video loads, a small
+*Preparing video...* window appears.
+
+**Trim** (videos and GIFs only): Select the checkbox and enter the **Start** and
+**End** times in seconds (either a comma or a period may be used as the decimal
+separator). Changes take effect automatically shortly after you stop typing.
+The line below shows how much of the clip will be kept, for example,
+`Keeping 3.0 s (30 frames)`.
+
+### 3. Options
+- **Fill the screen (crop edges)** or **Full picture (letterbox)**.
+- **Background color:** Click the color swatch to choose a color.
+- **Quality:** Enter a value or use the arrows. The default is 60.
+- **Mute video** (videos with audio only): See *Video and Audio* below.
+
+### 4. Preview
+- **Drag** to reposition the picture. **Scroll**, or enter a value in the
+  **Zoom** box, to zoom. 100% is the default size for the selected mode, and
+  switching modes resets the zoom.
+- **Reset position** recenters the picture and returns the zoom to 100%.
+- **Play with sound** (Windows only) plays the trimmed clip and its audio in a
+  loop, synchronized with the picture. Playback continues while you adjust the
+  trim.
+- Below the preview, the application shows `File: ...`,
+  `Available on badge: ...`, and either **Fits!** or
+  **Too big. Lower the quality.**
+
+The preview is generated in the background, so the window remains responsive.
+
+### 5. Upload
+Click **Upload to badge**. Keep the badge and the computer close together, and
+do not turn off either device until the progress bar reaches 100%. When the
+upload is complete, the status line displays **Done! Check your badge.**
+
+---
+
+## Video and Audio
+
+The badge plays MJPEG AVI files with PCM audio (16 kHz, mono), the same format
+that the phone app produces. Badge Studio performs this conversion
+automatically:
+
+| | Frames per second | Default quality |
+|---|---|---|
+| **With audio** | 10 | 30 |
+| **Muted or silent** | 15 | 60 |
+
+Larger frames cause the badge's audio to stutter, so videos with audio use a
+lower quality setting. Selecting **Mute video** raises the quality to 60 and
+keeps more frames.
+
+MP4 files, other video formats, and audio require **ffmpeg**. Either add
+`ffmpeg` to your PATH or install it with the following command:
+
+```bash
+pip install imageio-ffmpeg
+```
+
+Images, GIFs, and silent AVI files do not require ffmpeg.
+
+---
+
+## Badge Storage
+
+Each upload consumes storage space that the badge does **not** reclaim
+afterward. Check the *Available on badge* line before uploading. If a file does
+not fit, lower the quality or shorten the clip.
+
+---
+
+## Troubleshooting
+
+If an error occurs, a message in red below the progress bar describes the
+problem in plain language, while the box below it retains the full technical
+log.
+
+| Message | Recommended action |
 |---|---|
-| `could not find/confirm badge` | Badge asleep or out of range. Wake it; it must advertise as `BG02` or `BJ-1` (or pass `--name <advert name>` for another model). |
-| `file does not fit` / odd `unexpected responseCode` after START | The badge is out of storage. `info` prints the free space it reports (funcType 32/sub 4). Use a smaller file. |
-| `device error responseCode=4` after START | A second BLE connection (usually the phone). Phone Bluetooth off; power-cycle the badge to drop a stuck link. |
-| Upload says SUCCESS but nothing shows | Watch a full rotation — the custom slot is one entry among stock images. Power-cycle if still not visible. |
-| Photo looks squished / oval | You used `--fit stretch`; use the default `--fit crop` or `--fit pad`. |
-| Content cut off at edges | Round display crops corners — recompose toward center, or use `--fit pad`. |
-| Write errors mid-transfer | Lower `--mtu` (e.g. `--mtu 20`), move closer, retry. |
+| The badge's battery is low | Charge the badge and try again. |
+| The badge is connected to another device | Turn off the phone's Bluetooth, restart the badge, and try again. |
+| The badge is out of space, or the file does not fit | Lower the quality or shorten the clip. |
+| The badge stopped responding | Keep the badge nearby, restart it, and try again. |
+| The transfer got out of sync | Restart the badge and try again. |
+| Badge not found | Make sure the badge is on and nearby and that the phone app is closed. |
+| The upload completes, but the image does not appear | Wait for a full rotation; your upload is one entry among the badge's stock images. If it still does not appear, restart the badge. |
+| The connection drops during the upload | Move the badge closer to the computer and try again. |
 
 ---
 
-## 8. How it works (protocol summary)
+## Command-Line Tool
 
-All traffic is on GATT service `7e400001`, **write** char `7e400002`, **notify**
-`7e400003`. **No authentication** on this channel. Frame:
-
-```
-CD | (5+payloadLen):2BE | funcType | 0x01 | subCmd | payloadLen:2BE | payload
-```
-(responses use marker `DC`.)
-
-Upload = JieLi "theme OTA" (funcType 31), ACK-paced:
-
-1. **Query dial id** — funcType 32 / sub 3 → device returns `watchId = 5538`.
-2. **Build blob** = `4-byte BE length header` + file bytes (JPEG or MJPEG AVI).
-3. **START** — funcType 31 / sub 2, 17-byte payload: `dialId(4) + fileType(1:
-   image=2/video=1) + flags(1=0x08) + RGB(3=0) + size(4) + bgStyle(1) +
-   timeStyle(1) + mixConfig(1=0) + bgColorStyle(1)`. Device → **1000 = ready**.
-4. **DATA** — funcType 31 / sub 1: `index(2, from 1) + chunk(≤5000) +
-   sum4(index+chunk)`. Device acks each with **1000+N**; host acks every device
-   status with `dc00052001000c01`.
-5. **COMPLETE** — funcType 31 / sub 3, payload = `sum4(whole blob)` → **2 = success**.
-
-Builders live in `jlbadge/baji27.py`, verified byte-exact against the app logs.
-`find_device()` matches the badge by MAC via funcType 26 / sub 10.
+The original command-line uploader (`localupload.py`) is still included and
+works as before. Its usage, options, and the full protocol description are in
+[CLI.md](CLI.md).
 
 ---
 
-## 9. Cross-platform notes
+## Files
 
-- **Address cache self-heals.** macOS reports a CoreBluetooth UUID as the
-  device address; Linux/Windows report the real MAC. A cache written on one OS
-  is ignored on another (the badge is always re-confirmed by its MAC over the
-  air), then rewritten. Delete `.badge_cache.json` for a clean first run on a
-  new machine.
-- **MTU** is auto-clamped to the negotiated ATT MTU after connect, so the write
-  chunk size is correct on BlueZ (which may negotiate smaller than macOS).
-- **Fonts:** `mkvideo.py` demo text falls back to PIL's built-in font if the
-  macOS font paths are absent; the uploader itself uses no fonts.
-
----
-
-## 10. Files
-
-- `localupload.py` — the uploader (CLI): `info|image|video|batch|replay`.
-- `gui.py` — Badge Studio, the desktop application (see [GUI.md](GUI.md)).
-- `GUI.md` — the Badge Studio user guide.
+- `gui.py` — Badge Studio, the desktop app.
+- `localupload.py` — the command-line uploader (see [CLI.md](CLI.md)).
 - `mkvideo.py` — MJPEG AVI builder (no ffmpeg).
-- `jlbadge/baji27.py` — verified `0x27` theme-OTA builders + notification decoder.
+- `jlbadge/baji27.py` — protocol message builders and decoder.
 - `requirements.txt`, `LICENSE` (Apache 2.0).
-- `.badge_cache.json` *(created at runtime, git-ignored)* — cached
-  `MAC → BLE handle` for fast reconnect.
 
-### Scope & ethics
-Image/video upload is complete and verified. This is **security research /
-interoperability tooling** for a device you own; it talks to your own badge
-over BLE and contacts no third-party servers. Custom firmware is out of scope
-(the vendor OTA is ECC-256 signed).
+---
 
-## Credits
-Protocol recovered from the SuperBand app's own debug logs. The JieLi BLE auth
-(not used by this tool) was previously documented by Quarkslab,
-"A modern tale of blinkenlights."
+## Credits and License
+
+- **Original project:**
+  [SuperBand-Picture-Pusher](https://github.com/AppliedMalice/SuperBand-Picture-Pusher)
+  by **AppliedMalice**. The protocol was recovered from the SuperBand app's own
+  debug logs. The JieLi BLE authentication (not used by this tool) was
+  previously documented by Quarkslab in "A modern tale of blinkenlights."
+- **Badge Studio, BJ-1 support, and video/audio conversion:**
+  [sixthdam](https://github.com/sixthdam).
+- Distributed under the Apache 2.0 license, the same as the original project.
+  See [LICENSE](LICENSE).
+
+This is interoperability tooling for a device you own. Custom firmware is out of
+scope (the vendor's OTA updates are ECC-256 signed).

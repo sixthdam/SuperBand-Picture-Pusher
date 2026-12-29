@@ -75,6 +75,26 @@ pip install -r requirements.txt
 
 ---
 
+## Opening Badge Studio
+
+1. **Download the project.** On the repository's GitHub page, click
+   **Code > Download ZIP** and extract the ZIP file, or clone the repository
+   with `git clone`.
+2. **Open a terminal in the project folder.** On Windows 11, open the folder in
+   File Explorer, right-click an empty area, and choose **Open in Terminal**.
+   On Windows 10, hold **Shift**, right-click, and choose **Open PowerShell
+   window here**. On macOS or Linux, open a terminal and use `cd` to go to the
+   folder.
+3. **Install the requirements** (first time only):
+   `py -m pip install -r requirements.txt` on Windows, or
+   `python3 -m pip install -r requirements.txt` on macOS and Linux.
+4. **Start the app:** `py gui.py` on Windows, or `python3 gui.py` on macOS and
+   Linux.
+
+The Badge Studio window opens. Continue with the *Step-by-Step Guide* below.
+
+---
+
 ## The Round Screen
 
 The badge's display is round, so **the four corners of the image are not

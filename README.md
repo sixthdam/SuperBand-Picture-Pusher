@@ -161,9 +161,10 @@ Images, GIFs, and silent AVI files do not require ffmpeg.
 
 ## Badge Storage
 
-Each upload consumes storage space that the badge does **not** reclaim
-afterward. Check the *Available on badge* line before uploading. If a file does
-not fit, lower the quality or shorten the clip.
+Each upload consumes storage space on the badge. Deleting videos from the badge
+frees up that space again. Check the *Available on badge* line before uploading. If
+a file does not fit, lower the quality, shorten the clip, or delete videos from
+the badge.
 
 ---
 
@@ -177,7 +178,7 @@ log.
 |---|---|
 | The badge's battery is low | Charge the badge and try again. |
 | The badge is connected to another device | Turn off the phone's Bluetooth, restart the badge, and try again. |
-| The badge is out of space, or the file does not fit | Lower the quality or shorten the clip. |
+| The badge is out of space, or the file does not fit | Lower the quality, shorten the clip, or delete videos from the badge. |
 | The badge stopped responding | Keep the badge nearby, restart it, and try again. |
 | The transfer got out of sync | Restart the badge and try again. |
 | Badge not found | Make sure the badge is on and nearby and that the phone app is closed. |

@@ -44,7 +44,7 @@ CODE_MSGS = {
     3: "The badge's battery is low. Charge it, then try again.",
     4: "The badge is connected to another device. Turn off the phone's Bluetooth, "
        "restart the badge and try again.",
-    100261152: "The badge is out of space. Use a smaller file (lower the quality).",
+    100261152: "The badge is out of space. Use a smaller file (lower the quality) or delete videos from the badge.",
 }
 
 

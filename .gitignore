@@ -7,3 +7,6 @@ venv/
 .venv/
 # os
 .DS_Store
+# PyInstaller output (BadgeStudio.exe build)
+build/
+dist/

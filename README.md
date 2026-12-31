@@ -14,6 +14,17 @@ computer to the badge over Bluetooth, and no third-party servers are contacted.
 > by **AppliedMalice**, who reverse-engineered the badge protocol and wrote the
 > original uploader. All credit for the protocol work goes to them.
 
+## Download
+
+**Windows:** Download
+[`BadgeStudio.exe`](https://github.com/sixthdam/SuperBand-Picture-Pusher/releases/latest/download/BadgeStudio.exe)
+from the [latest release](https://github.com/sixthdam/SuperBand-Picture-Pusher/releases/latest)
+and double-click it. Python is not required. If Windows displays "Windows
+protected your PC," click **More info**, then **Run anyway**.
+
+To run Badge Studio from source on any platform, see *Opening Badge Studio*
+below.
+
 ```bash
 python gui.py          # On Windows: py gui.py
 ```
